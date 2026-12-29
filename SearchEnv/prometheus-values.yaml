@@ -1,0 +1,29 @@
+grafana:
+  enabled: true
+  service:
+    type: NodePort
+  sidecar:
+    datasources:
+      # Disable the chart's auto-provisioned Prometheus datasource
+      # so we can define all datasources explicitly below with controlled defaults
+      defaultDatasourceEnabled: false
+    dashboards:
+      enabled: true
+      searchNamespace: monitoring
+  additionalDataSources:
+    - name: Prometheus
+      type: prometheus
+      url: http://prometheus-kube-prometheus-prometheus:9090
+      access: proxy
+      isDefault: true
+    - name: Loki
+      type: loki
+      url: http://loki:3100
+      access: proxy
+      isDefault: false
+
+# Scrape pods that have prometheus.io/scrape: "true" annotations
+prometheus:
+  prometheusSpec:
+    podMonitorSelectorNilUsesHelmValues: false
+    serviceMonitorSelectorNilUsesHelmValues: false

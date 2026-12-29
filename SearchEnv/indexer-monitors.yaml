@@ -1,0 +1,24 @@
+# PodMonitors for Prometheus to scrape indexer pipeline metrics
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: indexer-extraction
+spec:
+  selector:
+    matchLabels:
+      app: indexer-extraction
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: indexer-storage
+spec:
+  selector:
+    matchLabels:
+      app: indexer-storage
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics

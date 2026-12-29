@@ -1,0 +1,18 @@
+global:
+  postgresql:
+    auth:
+      postgresPassword: "qwer1234"
+      database: "SearchDB"
+      replicationUsername: replicator
+      replicationPassword: replicatorpassword
+
+architecture: replication
+
+primary:
+  persistence:
+    size: 1Gi
+
+readReplicas:
+  replicaCount: 2
+  persistence:
+    size: 1Gi

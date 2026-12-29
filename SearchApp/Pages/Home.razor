@@ -1,0 +1,140 @@
+﻿@page "/"
+@using Shared.Models
+@inject SearchApp.Services.SearchApiClient Api
+
+<PageTitle>SearchApp</PageTitle>
+
+<div class="search-shell">
+    <div class="brand">SearchApp</div>
+
+    <EditForm Model="_vm" OnValidSubmit="DoSearch">
+        <div class="search-row">
+            <InputText class="search-input"
+                       @bind-Value="_vm.RawQuery"
+                       placeholder="Search…"
+                       autocomplete="off" />
+
+            <button class="search-button" type="submit" disabled="@_isSearching">
+                @(_isSearching ? "Searching…" : "Search")
+            </button>
+        </div>
+
+        <div class="options-row">
+            <label class="option">
+                <InputCheckbox @bind-Value="_vm.IsCaseSensitive" />
+                Case sensitive
+            </label>
+
+            <label class="option">
+                Max results
+                <InputNumber class="max-results" @bind-Value="_vm.MaxResults" />
+            </label>
+        </div>
+    </EditForm>
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <div class="error">@_error</div>
+    }
+
+    @if (_result is not null)
+    {
+        <div class="meta">
+            <span><b>@_result.NoOfHits</b> hits</span>
+            <span class="dot">•</span>
+            <span>@_result.TimeUsed.TotalMilliseconds.ToString("0") ms</span>
+
+            @if (_result.Ignored?.Count > 0)
+            {
+                <span class="dot">•</span>
+                <span>Ignored: @string.Join(", ", _result.Ignored)</span>
+            }
+        </div>
+
+        <div class="results">
+            @if (_result.DocumentHits is null || _result.DocumentHits.Count == 0)
+            {
+                <div class="empty">No results.</div>
+            }
+            else
+            {
+                @foreach (var hit in _result.DocumentHits)
+                {
+                    <div class="result-card">
+                        <a class="url" href="@hit.Document?.mUrl" target="_blank" rel="noopener noreferrer">
+                            @hit.Document?.mUrl
+                        </a>
+
+                        <div class="details">
+                            <div>DocId: <b>@hit.Document?.mId</b></div>
+                            <div>Hits: <b>@hit.NoOfHits</b></div>
+
+                            @if (hit.Missing is { Count: > 0 })
+                            {
+                                <div class="missing">
+                                    Missing: @string.Join(", ", hit.Missing)
+                                </div>
+                            }
+
+                            <div class="times">
+                                Indexed: @hit.Document?.mIdxTime
+                                <span class="dot">•</span>
+                                Created: @hit.Document?.mCreationTime
+                            </div>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private readonly Vm _vm = new();
+    private SearchResult? _result;
+    private bool _isSearching;
+    private string? _error;
+
+    private async Task DoSearch()
+    {
+        _error = null;
+        _result = null;
+
+        var tokens = (_vm.RawQuery ?? "")
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        if (tokens.Length == 0)
+        {
+            _error = "Type something to search.";
+            return;
+        }
+
+        _isSearching = true;
+        try
+        {
+            var req = new SearchRequest
+            {
+                Query = tokens,
+                MaxResults = _vm.MaxResults,
+                IsCaseSensitive = _vm.IsCaseSensitive
+            };
+
+            _result = await Api.SearchAsync(req);
+        }
+        catch (Exception ex)
+        {
+            _error = $"Search failed: {ex.Message}";
+        }
+        finally
+        {
+            _isSearching = false;
+        }
+    }
+
+    private sealed class Vm
+    {
+        public string RawQuery { get; set; } = "";
+        public int MaxResults { get; set; } = 20;
+        public bool IsCaseSensitive { get; set; }
+    }
+}

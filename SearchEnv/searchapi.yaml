@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: searchapi
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: searchapi
+  template:
+    metadata:
+      labels:
+        app: searchapi
+      annotations: 
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+    spec:
+      containers:
+        - name: searchapi
+          image: searchapi:local
+          imagePullPolicy: Never
+          env:
+            - name: ASPNETCORE_URLS
+              value: http://+:8080
+            - name: ConnectionStrings__Postgres
+              value: Host=postgres-postgresql-read;Port=5432;User Id=postgres;Password=qwer1234;database=SearchDB
+          ports:
+            - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: searchapi
+  labels:
+    app: searchapi
+spec:
+  selector:
+    app: searchapi
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+# Tells the Prometheus Operator to scrape this service
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: searchapi
+spec:
+  selector:
+    matchLabels:
+      app: searchapi
+  endpoints:
+    - port: http
+      path: /metrics

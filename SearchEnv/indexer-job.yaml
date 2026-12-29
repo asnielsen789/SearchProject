@@ -1,0 +1,103 @@
+# FileDiscovery — runs once, publishes file paths to RabbitMQ
+# Apply:   kubectl apply -f SearchEnv/indexer-job.yaml
+# Monitor: kubectl logs -f job/indexer-discovery
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: indexer-discovery
+spec:
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9464"
+    spec:
+      containers:
+        - name: discovery
+          image: indexer-discovery:local
+          imagePullPolicy: Never
+          ports:
+            - name: metrics
+              containerPort: 9464
+          env:
+            - name: RABBITMQ_HOST
+              value: rabbitmq
+            - name: DATA_FOLDER
+              value: /archive
+          volumeMounts:
+            - name: archive
+              mountPath: /archive
+              readOnly: true
+      volumes:
+        - name: archive
+          persistentVolumeClaim:
+            claimName: archive-pvc
+      restartPolicy: Never
+---
+# TextExtraction — long-running consumer, reads files and extracts words
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: indexer-extraction
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: indexer-extraction
+  template:
+    metadata:
+      labels:
+        app: indexer-extraction
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9464"
+    spec:
+      containers:
+        - name: extraction
+          image: indexer-extraction:local
+          imagePullPolicy: Never
+          ports:
+            - name: metrics
+              containerPort: 9464
+          env:
+            - name: RABBITMQ_HOST
+              value: rabbitmq
+          volumeMounts:
+            - name: archive
+              mountPath: /archive
+              readOnly: true
+      volumes:
+        - name: archive
+          persistentVolumeClaim:
+            claimName: archive-pvc
+---
+# DbStorage — long-running consumer, stores extracted data in Postgres
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: indexer-storage
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: indexer-storage
+  template:
+    metadata:
+      labels:
+        app: indexer-storage
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9464"
+    spec:
+      containers:
+        - name: storage
+          image: indexer-storage:local
+          imagePullPolicy: Never
+          ports:
+            - name: metrics
+              containerPort: 9464
+          env:
+            - name: RABBITMQ_HOST
+              value: rabbitmq
+            - name: ConnectionStrings__Postgres
+              value: Host=postgres-postgresql-primary;Port=5432;User Id=postgres;Password=qwer1234;database=SearchDB
